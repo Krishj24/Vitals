@@ -4,6 +4,6 @@
    security (supabase-setup.sql) keeps each person's data private.
    Leave both empty to run Vitals without accounts (data stays in the browser). */
 window.VITALS_CONFIG = {
-  supabaseUrl: '',
-  supabaseKey: ''
+  supabaseUrl: 'https://fbtospknynufnviwqhtq.supabase.co',
+  supabaseKey: 'sb_publishable_3MwIHynZCNmSLBaMuQYVKg_M86c96QB'
 };

@@ -1,6 +1,6 @@
 /* Vitals service worker — offline app shell.
    Bump CACHE when you change any shell file so phones pick up the new version. */
-const CACHE = 'vitals-v4';
+const CACHE = 'vitals-v5';
 const SHELL = [
   './',
   './index.html',
