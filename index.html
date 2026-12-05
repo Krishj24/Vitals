@@ -3546,7 +3546,7 @@ const GUIDE=[
 let guideI=0;
 function guideSeen(){ try{ localStorage.setItem(GUIDEK,'1'); }catch(e){} }
 function guideDone(){ try{ return !!localStorage.getItem(GUIDEK); }catch(e){ return true; } }
-function openGuide(i){
+function openGuide(i,auto){
   guideI=clamp(i||0,0,GUIDE.length-1);
   const g=GUIDE[guideI], last=guideI===GUIDE.length-1;
   openModal(
@@ -3558,12 +3558,14 @@ function openGuide(i){
     '<div class="modal-f" style="align-items:center">'+
       (last?'':'<button class="gd-skip" id="gdSkip">Skip</button>')+
       (guideI>0?'<button class="btn btn-ghost" id="gdBack" style="flex:none;padding:10px 16px">Back</button>':'')+
-      '<button class="btn btn-primary" id="gdNext" style="flex:none;padding:10px 20px">'+(last?'Got it':'Next')+'</button>'+
-    '</div>');
-  const end=function(){ guideSeen(); closeModal(); };
-  $('#gdNext').onclick=function(){ if(last) end(); else openGuide(guideI+1); };
-  if($('#gdBack')) $('#gdBack').onclick=function(){ openGuide(guideI-1); };
-  if($('#gdSkip')) $('#gdSkip').onclick=end;
+      '<button class="btn btn-primary" id="gdNext" style="flex:none;padding:10px 20px;'+(last?'margin-left:auto':'')+'">'+(last?'Got it':'Next')+'</button>'+
+    '</div>'+
+    '<div style="text-align:center;margin-top:12px"><button class="gd-skip" id="gdNever" style="margin:0">Never show this again</button></div>');
+  const end=function(never){ if(never||last) guideSeen(); closeModal(); if(auto) afterGuide(); };
+  $('#gdNext').onclick=function(){ if(last) end(true); else openGuide(guideI+1,auto); };
+  if($('#gdBack')) $('#gdBack').onclick=function(){ openGuide(guideI-1,auto); };
+  if($('#gdSkip')) $('#gdSkip').onclick=function(){ end(false); };
+  $('#gdNever').onclick=function(){ end(true); };
 }
 $('#guideBtn').addEventListener('click',function(){ openGuide(0); });
 
@@ -3590,8 +3592,9 @@ if(signedIn()){
   setSyncState('off');
 }
 
-if(!Object.keys(S.days).length){
-  setTimeout(function(){
+function showWelcome(){
+  if(Object.keys(S.days).some(k=>hasData(S.days[k]))) return;
+
     openModal(
       '<div class="modal-h"><h3>Welcome to Vitals</h3></div>'+
       '<p style="font-size:13.2px;color:var(--text-2);line-height:1.68">'+
@@ -3603,10 +3606,12 @@ if(!Object.keys(S.days).length){
         '<button class="btn btn-ghost" id="wBlank">Start blank</button>'+
         '<button class="btn btn-primary" id="wSample">Explore with sample data</button>'+
       '</div>');
-    $('#wSample').onclick=function(){ seedSample(); save(); closeModal(); draw(); toast('75 days of sample data loaded'); if(!guideDone()) setTimeout(function(){ openGuide(0); },500); };
-    $('#wBlank').onclick=function(){ closeModal(); go('log'); if(!guideDone()) setTimeout(function(){ openGuide(0); },300); };
-  },420);
+    $('#wSample').onclick=function(){ seedSample(); save(); closeModal(); draw(); toast('75 days of sample data loaded'); };
+    $('#wBlank').onclick=function(){ closeModal(); go('log'); };
 }
+function afterGuide(){ setTimeout(showWelcome,250); }
+if(!guideDone()) setTimeout(function(){ openGuide(0,true); },420);
+else setTimeout(showWelcome,420);
 
 go('dashboard');
 window.vitals={state:()=>S,seed:seedSample,save:save};
