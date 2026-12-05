@@ -14,6 +14,7 @@
 <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
 <link rel="icon" type="image/png" sizes="512x512" href="./icon-512.png">
 <title>Vitals — Health OS</title>
+<script src="./config.js"></script>
 <style>
 /* ============================================================
    VITALS — design tokens
@@ -612,6 +613,26 @@ rect.hg:hover{stroke:var(--text-2);stroke-width:1.4}
 .spark-tr{font-size:10px;font-weight:700}
 .spark-tr.up{color:var(--nutrition)} .spark-tr.dn{color:var(--activity)} .spark-tr.flat{color:var(--text-3)}
 
+
+/* ---- auth screen + account chip ---- */
+#authScreen{position:fixed;inset:0;z-index:200;display:none;place-items:center;padding:24px;background:var(--bg);overflow-y:auto}
+#authScreen.on{display:grid}
+.au-card{width:100%;max-width:380px;background:var(--pop);border:1px solid var(--line-2);border-radius:22px;padding:28px 26px;box-shadow:var(--shadow)}
+.au-brand{display:flex;align-items:center;gap:11px;margin-bottom:20px}
+.au-brand .brand-mark{flex:none}
+.au-h{font-size:21px;font-weight:700;letter-spacing:-.6px;margin-bottom:4px}
+.au-sub{font-size:13px;color:var(--text-2);line-height:1.6;margin-bottom:18px}
+.au-tabs{display:flex;gap:4px;background:var(--surface);border-radius:11px;padding:3px;margin-bottom:18px}
+.au-tabs button{flex:1;border:none;background:none;color:var(--text-2);font:inherit;font-size:12.8px;font-weight:600;padding:8px;border-radius:9px;cursor:pointer}
+.au-tabs button.on{background:var(--surface-2);color:var(--text)}
+.au-msg{min-height:18px;font-size:12.4px;line-height:1.5;margin:12px 0 2px}
+.au-alt{display:block;width:100%;margin-top:10px;background:none;border:none;color:var(--text-2);font:inherit;font-size:12.6px;cursor:pointer;padding:8px}
+.au-alt:hover{color:var(--text)}
+.acct{margin-bottom:12px;padding:0 2px}
+.acct .em{font-size:11.6px;color:var(--text-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-bottom:6px}
+.acct button{background:none;border:1px solid var(--line);color:var(--text-2);font:inherit;font-size:11.6px;font-weight:600;padding:5px 10px;border-radius:8px;cursor:pointer}
+.acct button:hover{color:var(--text);background:var(--surface)}
+
 /* ---- first-time guide ---- */
 .gd-dots{display:flex;gap:6px;justify-content:center;margin:2px 0 18px}
 .gd-dots i{width:6px;height:6px;border-radius:50%;background:var(--line-2);transition:.2s}
@@ -726,6 +747,7 @@ rect.hg:hover{stroke:var(--text-2);stroke-width:1.4}
     </button>
 
     <div class="sidebar-foot">
+      <div class="acct" id="acct"></div>
       <div class="streak-chip">
         <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="#C39A4E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 14.5A2.5 2.5 0 0011 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 11-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 002.5 2.5z"/></svg>
         <div>
@@ -797,6 +819,7 @@ rect.hg:hover{stroke:var(--text-2);stroke-width:1.4}
 
 <div class="modal-bg" id="modalBg"><div class="modal" id="modal"></div></div>
 <div class="toast" id="toast"></div>
+<div id="authScreen"></div>
 
 <script>
 (function(){
@@ -811,7 +834,8 @@ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const pad=n=>String(n).padStart(2,'0');
 const rnd=(a,b)=>a+Math.random()*(b-a);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const KEY='vitals.store.v1';
+const LEGACY_KEY='vitals.store.v1';
+let KEY=LEGACY_KEY;   // becomes per-user once signed in
 
 const toKey  = d => d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
 const fromKey= k => {const p=k.split('-').map(Number);return new Date(p[0],p[1]-1,p[2]);};
@@ -3083,7 +3107,7 @@ RENDER.settings=function(){
      '<button class="btn btn-sm btn-ghost" id="hReset">Restore default set</button></div></div>';
 
   // ---- sync ----
-  h+='<div class="sec-title">Sync across devices</div><div class="card">';
+  h+='<div class="sec-title">'+(signedIn()?'Account':'Sync across devices')+'</div><div class="card">';
   if(!syncConfigured()){
     h+='<p style="font-size:12.8px;color:var(--text-2);line-height:1.65;margin-bottom:15px">'+
        'Paste the two values from your Supabase project (Settings → API). They are safe to store here — '+
@@ -3115,7 +3139,7 @@ RENDER.settings=function(){
      '<div class="stat-row"><span class="nm">Days with data</span><span class="vl">'+dayCount+'</span></div>'+
      '<div class="stat-row"><span class="nm">Events mapped</span><span class="vl">'+
         Object.keys(S.days).reduce((a,k)=>a+((S.days[k].events||[]).length),0)+'</span></div>'+
-     '<div class="stat-row"><span class="nm">Stored</span><span class="vl">locally, in this browser</span></div>'+
+     '<div class="stat-row"><span class="nm">Stored</span><span class="vl">'+(signedIn()?'in your account, cached on this device':'locally, in this browser')+'</span></div>'+
      '<div style="display:flex;gap:9px;flex-wrap:wrap;margin-top:16px">'+
        '<button class="btn btn-sm" id="expJson">Export backup (.json)</button>'+
        '<button class="btn btn-sm" id="impJson">Restore backup</button>'+
@@ -3124,7 +3148,7 @@ RENDER.settings=function(){
        '<input type="file" id="jsonIn" accept=".json,application/json" style="display:none">'+
      '</div>'+
      '<p style="font-size:12px;color:var(--text-3);line-height:1.6;margin-top:14px">'+
-     'Vitals keeps everything in this browser’s local storage. Nothing is sent anywhere. Clearing your browser data will erase it, so take a backup now and then.</p>'+
+     (signedIn()?'Your data belongs to this account only and syncs to it automatically. Signing out removes it from this device; sign back in to get it back.':'Vitals keeps everything in this browser’s local storage. Nothing is sent anywhere. Clearing your browser data will erase it, so take a backup now and then.')+'</p>'+
      '</div>';
 
   h+='<div class="sec-title">Make it feel native</div><div class="card">'+
@@ -3261,6 +3285,7 @@ WIRE.settings=function(){
       S={profile:{name:''},goals:Object.assign({},DEFAULT_GOALS),days:{}};
       try{ localStorage.removeItem(KEY); }catch(e){}
       save(); cur=todayKey(); draw(); toast('Everything erased');
+      if(signedIn()) ensureToken().then(pushRemote).catch(function(){});
     });
   };
 };
@@ -3272,7 +3297,15 @@ const SYNCK='vitals.sync.v1';
 let SY={url:'',key:'',access:'',refresh:'',exp:0,email:'',last:0,err:''};
 let syncing=false, syncT=null, syncState='off';
 
-function loadSync(){ try{ const r=localStorage.getItem(SYNCK); if(r) SY=Object.assign(SY,JSON.parse(r)); }catch(e){} }
+const CFG=window.VITALS_CONFIG||{};
+const HOSTED=!!(CFG.supabaseUrl&&CFG.supabaseKey);   // accounts are required when the host supplies a project
+function loadSync(){
+  try{ const r=localStorage.getItem(SYNCK); if(r) SY=Object.assign(SY,JSON.parse(r)); }catch(e){}
+  if(HOSTED){
+    if(SY.url!==CFG.supabaseUrl){ SY.access=''; SY.refresh=''; SY.exp=0; }
+    SY.url=CFG.supabaseUrl; SY.key=CFG.supabaseKey;
+  }
+}
 function saveSync(){ try{ localStorage.setItem(SYNCK,JSON.stringify(SY)); }catch(e){} }
 function syncConfigured(){ return !!(SY.url&&SY.key); }
 function signedIn(){ return !!(SY.access&&SY.refresh); }
@@ -3400,13 +3433,103 @@ async function syncNow(quiet){
     if(changed){ draw(); if(!quiet) toast('Synced — pulled changes from your other device'); }
     else if(!quiet) toast('Synced');
   }catch(e){
-    SY.err=String((e&&e.message)||e); saveSync(); setSyncState('err');
+    SY.err=String((e&&e.message)||e);
+    if(HOSTED&&/expired/i.test(SY.err)){ SY.access=''; SY.refresh=''; SY.exp=0; saveSync(); location.reload(); return; }
+    saveSync(); setSyncState('err');
     if(!quiet) toast(SY.err);
   }finally{ syncing=false; }
 }
-function signOut(){
-  SY.access=''; SY.refresh=''; SY.exp=0; SY.last=0; SY.err='';
-  saveSync(); setSyncState('off'); draw(); toast('Signed out — local data kept');
+async function signOut(){
+  const doOut=function(){
+    try{ fetch(apiBase()+'/auth/v1/logout',{method:'POST',headers:authHeaders(),keepalive:true}).catch(function(){}); }catch(e){}
+    try{ if(KEY!==LEGACY_KEY) localStorage.removeItem(KEY); }catch(e){}
+    SY.access=''; SY.refresh=''; SY.exp=0; SY.last=0; SY.err='';
+    if(HOSTED) SY.email='';
+    saveSync(); location.reload();
+  };
+  if(signedIn()&&navigator.onLine) await syncNow(true);
+  if(!navigator.onLine||syncState!=='ok'){
+    confirmModal('Sign out anyway?','Your latest changes could not be synced. Signing out removes this account’s data from this device, so they would be lost.',doOut);
+    return;
+  }
+  doOut();
+}
+function paintAcct(){
+  const ac=$('#acct'); if(!ac) return;
+  if(!signedIn()){ ac.innerHTML=''; return; }
+  ac.innerHTML='<div class="em">'+esc(SY.email||'Signed in')+'</div><button id="acOut">Sign out</button>';
+  $('#acOut').onclick=signOut;
+}
+// each account gets its own local cache; first sign-in on this browser adopts any existing local data
+function setupUserStore(){
+  if(!signedIn()) { KEY=LEGACY_KEY; return; }
+  const uid=jwtSub(SY.access);
+  if(!uid){ KEY=LEGACY_KEY; return; }
+  KEY=LEGACY_KEY+'.u.'+uid;
+  try{
+    if(!localStorage.getItem(KEY) && localStorage.getItem(LEGACY_KEY)){
+      localStorage.setItem(KEY,localStorage.getItem(LEGACY_KEY));
+      localStorage.removeItem(LEGACY_KEY);
+    }
+  }catch(e){}
+}
+
+/* ---- sign-in screen ---- */
+async function authCall(path,body){
+  const r=await fetch(apiBase()+path,{method:'POST',headers:{'apikey':SY.key,'Content-Type':'application/json'},body:JSON.stringify(body)});
+  let j={}; try{ j=await r.json(); }catch(e){}
+  if(!r.ok) throw new Error(j.msg||j.error_description||j.message||('Something went wrong ('+r.status+')'));
+  return j;
+}
+function showAuth(){
+  let mode='in';
+  const el=$('#authScreen'); el.classList.add('on');
+  const say=function(t,ok){ const m=$('#auMsg',el); m.textContent=t; m.style.color=ok?'var(--accent)':'#C15C6E'; };
+  function paint(keepEmail){
+    el.innerHTML=
+      '<div class="au-card">'+
+        '<div class="au-brand"><div class="brand-mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg></div>'+
+          '<div><div class="brand-name">Vitals</div><div class="brand-sub">Health OS</div></div></div>'+
+        '<div class="au-h">'+(mode==='in'?'Welcome back':'Create your account')+'</div>'+
+        '<p class="au-sub">'+(mode==='in'?'Sign in to see your own data on any device.':'Your data is saved to your account and private to you.')+'</p>'+
+        '<div class="au-tabs"><button type="button" data-m="in" class="'+(mode==='in'?'on':'')+'">Sign in</button>'+
+          '<button type="button" data-m="up" class="'+(mode==='up'?'on':'')+'">Create account</button></div>'+
+        '<form id="auForm" novalidate>'+
+          '<div class="field"><label>Email</label><input type="email" id="auEmail" autocomplete="email" placeholder="you@example.com" value="'+esc(keepEmail||'')+'"></div>'+
+          '<div class="field"><label>Password</label><input type="password" id="auPw" autocomplete="'+(mode==='in'?'current-password':'new-password')+'" placeholder="'+(mode==='in'?'Your password':'At least 6 characters')+'"></div>'+
+          '<div class="au-msg" id="auMsg"></div>'+
+          '<button class="btn btn-primary" id="auGo" type="submit" style="width:100%;justify-content:center;margin-top:8px">'+(mode==='in'?'Sign in':'Create account')+'</button>'+
+        '</form>'+
+        '<button type="button" class="au-alt" id="auLink">Email me a sign-in link instead</button>'+
+      '</div>';
+    $$('.au-tabs button',el).forEach(function(b){ b.onclick=function(){ mode=b.dataset.m; paint($('#auEmail',el).value); }; });
+    $('#auForm',el).onsubmit=async function(ev){
+      ev.preventDefault();
+      const em=$('#auEmail',el).value.trim(), pw=$('#auPw',el).value, go=$('#auGo',el);
+      if(!/@/.test(em)) return say('Enter a valid email');
+      if(!pw) return say('Enter your password');
+      if(mode==='up'&&pw.length<6) return say('Password needs at least 6 characters');
+      go.disabled=true; say('');
+      try{
+        if(mode==='in'){
+          setSession(await authCall('/auth/v1/token?grant_type=password',{email:em,password:pw}));
+          SY.email=em; saveSync(); location.reload(); return;
+        }
+        const j=await authCall('/auth/v1/signup',{email:em,password:pw});
+        if(j.access_token){ setSession(j); SY.email=em; saveSync(); location.reload(); return; }
+        mode='in'; paint(em); say('Account created. Check your email to confirm it, then sign in.',true);
+      }catch(e){ say(String(e.message||e)); go.disabled=false; }
+    };
+    $('#auLink',el).onclick=async function(){
+      const em=$('#auEmail',el).value.trim();
+      if(!/@/.test(em)) return say('Enter your email first');
+      this.disabled=true;
+      try{ await sendMagicLink(em); say('Link sent. Open it on this device to sign in.',true); }
+      catch(e){ say(String(e.message||e)); }
+      this.disabled=false;
+    };
+  }
+  paint('');
 }
 window.addEventListener('online',()=>queueSync());
 document.addEventListener('visibilitychange',function(){ if(!document.hidden) syncNow(true); });
@@ -3569,8 +3692,9 @@ function openGuide(i,auto){
 }
 $('#guideBtn').addEventListener('click',function(){ openGuide(0); });
 
-load();
 loadSync();
+const justSignedIn=consumeAuthHash();
+let firstSync=Promise.resolve();
 
 // offline app shell
 if('serviceWorker' in navigator && location.protocol.indexOf('http')===0){
@@ -3579,12 +3703,15 @@ if('serviceWorker' in navigator && location.protocol.indexOf('http')===0){
   });
 }
 
-// returning from a magic-link email
-const justSignedIn=consumeAuthHash();
+// accounts: nobody gets in without signing in when the host supplies a project
+if(HOSTED&&!signedIn()){ showAuth(); return; }
+setupUserStore();
+load();
+paintAcct();
 if(signedIn()){
   setSyncState('syncing');
-  (async function(){
-    if(justSignedIn) await fetchEmail();
+  firstSync=(async function(){
+    if(justSignedIn){ await fetchEmail(); paintAcct(); }
     await syncNow(true);
     if(justSignedIn) toast('Signed in as '+(SY.email||'your account'));
   })();
@@ -3609,9 +3736,9 @@ function showWelcome(){
     $('#wSample').onclick=function(){ seedSample(); save(); closeModal(); draw(); toast('75 days of sample data loaded'); };
     $('#wBlank').onclick=function(){ closeModal(); go('log'); };
 }
-function afterGuide(){ setTimeout(showWelcome,250); }
+function afterGuide(){ firstSync.then(function(){ setTimeout(showWelcome,250); }); }
 if(!guideDone()) setTimeout(function(){ openGuide(0,true); },420);
-else setTimeout(showWelcome,420);
+else firstSync.then(function(){ setTimeout(showWelcome,420); });
 
 go('dashboard');
 window.vitals={state:()=>S,seed:seedSample,save:save};
@@ -3620,4 +3747,3 @@ window.vitals={state:()=>S,seed:seedSample,save:save};
 </script>
 </body>
 </html>
-

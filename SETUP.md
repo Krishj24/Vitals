@@ -105,3 +105,15 @@ Do this on the laptop rather than the phone: the file is large, and if sync is o
 **Changes to the app don't show up on my phone.** That's the service worker serving its cache. Bump the `CACHE` version in `sw.js` and re-upload.
 
 **Data disappeared.** If you were opening the file directly from Files rather than from your Pages URL, iOS treats it as untrusted storage and can clear it. Always launch from the home screen icon.
+
+---
+
+## Hosting on Vercel with accounts (login / logout)
+
+1. Import the GitHub repo into Vercel (framework: Other, no build command). Every push redeploys.
+2. In Supabase run `supabase-setup.sql` once (same as Part 2a).
+3. Put your Supabase **Project URL** and **anon key** in `config.js` and push. With both filled in, Vercel serves a sign-in screen and every person's data is tied to their own account.
+4. In Supabase → Authentication → URL Configuration, set **Site URL** to your Vercel address and add it under **Redirect URLs** (needed for the "email me a link" option).
+5. For instant sign-up without a confirmation email, turn off *Confirm email* under Authentication → Providers → Email.
+
+Signing out removes that account's data from the device; signing back in restores it from the cloud. Leave `config.js` empty to run without accounts.
